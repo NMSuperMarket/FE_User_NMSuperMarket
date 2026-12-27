@@ -5,6 +5,7 @@ import Footer from '../components/layout/Footer';
 import CategoryNav from '../components/layout/CategoryNav';
 import ProductCard from '../components/customer/ProductCard';
 import { useProductStore } from '../store/productStore';
+import { FALLBACK_PRODUCTS } from '../data/catalogFallback';
 import client from '../api/client';
 
 export default function CategoryPage() {
@@ -32,9 +33,8 @@ export default function CategoryPage() {
             // Ép kiểu để đảm bảo so sánh đúng
             setCategoryProducts(data.filter(p => Number(p.category_id) === Number(foundCat.id)));
           })
-          .catch(err => {
-            console.error('Lỗi fetch sản phẩm theo danh mục:', err);
-            setCategoryProducts([]);
+          .catch(() => {
+            setCategoryProducts(FALLBACK_PRODUCTS.filter(p => p.category_slug === foundCat.slug));
           })
           .finally(() => setIsLoading(false));
       } else {
@@ -55,8 +55,8 @@ export default function CategoryPage() {
           <span className="font-medium text-gray-900">{category?.name || 'Đang tải...'}</span>
         </div>
 
-        <h1 className="text-3xl font-bold text-gray-900 mb-8 flex items-center gap-3">
-          {category?.icon} {category?.name}
+        <h1 className="text-3xl font-bold text-gray-900 mb-8">
+          {category?.name}
         </h1>
 
         {isLoading ? (

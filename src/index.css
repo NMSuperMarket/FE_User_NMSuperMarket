@@ -1,31 +1,158 @@
 /* ===================================================
-   NMSuperMarket - Frontend
-   TailwindCSS v4 Setup
+   NMSuperMarket - User Frontend
+   TailwindCSS v4 + Tactile Spring Motion System
    =================================================== */
 @import "tailwindcss";
 
-/* Custom Theme Tokens */
 @theme {
-  /* Brand Colors */
-  --color-primary: #16a34a;       /* Green-600 */
-  --color-primary-light: #22c55e; /* Green-500 */
-  --color-secondary: #ea580c;     /* Orange-600 */
-  --color-accent: #f59e0b;        /* Amber-500 */
+  --color-primary: #119c72;
+  --color-primary-light: #16b988;
+  --color-secondary: #d95d24;
+  --color-accent: #d97706;
 
-  /* Neutral (Light Theme for SuperMarket) */
-  --color-bg: #f8fafc;            /* Slate-50 */
-  --color-surface: #ffffff;       /* White */
-  --color-border: #e2e8f0;        /* Slate-200 */
-  --color-text: #0f172a;          /* Slate-900 */
-  --color-text-muted: #64748b;    /* Slate-500 */
+  --color-bg: #f4f2ee;
+  --color-surface: #ffffff;
+  --color-border: rgba(22, 21, 27, 0.09);
+  --color-text: #16151b;
+  --color-text-muted: #666270;
 
-  /* Typography */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  /* Border Radius */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
   --radius-xl: 1.5rem;
+}
+
+:root {
+  --ux-page: #f4f2ee;
+  --ux-surface: #ffffff;
+  --ux-surface-2: #f5f3ef;
+  --ux-surface-3: #eae7e1;
+  --ux-ink: #16151b;
+  --ux-ink-2: #57535f;
+  --ux-ink-3: #8e8a97;
+  --ux-line: rgba(22, 21, 27, 0.09);
+  --ux-line-2: rgba(22, 21, 27, 0.16);
+  --ux-accent: #119c72;
+  --ux-accent-soft: rgba(17, 156, 114, 0.12);
+  --ux-shadow: rgba(28, 25, 38, 0.1);
+  --ux-shadow-strong: rgba(28, 25, 38, 0.22);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+body {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--ux-page);
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+
+/* Tactile Spring Motion Primitives */
+.ux-card {
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 10px 26px -18px var(--ux-shadow-strong);
+  transition: transform 0.48s var(--ux-spring), box-shadow 0.35s var(--ux-ease);
+}
+.ux-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 1px var(--ux-line-2), 0 22px 38px -20px var(--ux-shadow-strong);
+}
+
+.ux-press {
+  transition: transform 0.4s var(--ux-spring), opacity 0.2s, background-color 0.2s;
+}
+.ux-press:active {
+  transform: scale(0.95);
+  transition-duration: 0.1s;
+}
+
+@keyframes uxFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.ux-in {
+  animation: uxFadeUp 0.6s var(--ux-spring) both;
+}
+
+@keyframes uxCartBump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.16, 0.88); }
+  68% { transform: scale(0.95, 1.06); }
+  100% { transform: scale(1); }
+}
+.ux-bump {
+  animation: uxCartBump 0.5s var(--ux-spring);
+}
+
+/* Mechanical Keycap (#471) */
+.ux-kbd {
+  position: relative;
+  display: inline-block;
+  min-width: 24px;
+  height: 24px;
+}
+.ux-kbd::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  bottom: 0;
+  border-radius: 6px;
+  background: var(--ux-surface-3);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--ux-line);
+}
+.ux-kbd span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--ux-surface);
+  box-shadow: inset 0 0 0 1px var(--ux-line-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ux-ink-2);
+  transition: transform 0.35s var(--ux-spring), color 0.2s;
+}
+.ux-kbd-hit .ux-kbd span {
+  transform: translateY(2px);
+  color: var(--ux-accent);
+}
+
+/* AI Plasma Orb (#458) */
+@keyframes uxOrbFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6px, -6px) scale(1.12); }
+}
+@keyframes uxOrbPing {
+  0% { transform: scale(1); opacity: 0.65; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.ux-orb-blob {
+  animation: uxOrbFloat 4.2s ease-in-out infinite;
+}
+.ux-orb-ring {
+  animation: uxOrbPing 2.6s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
 }

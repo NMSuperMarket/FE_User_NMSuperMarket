@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { MessageSquare, X, Send, Bot, RefreshCw, Loader2, Trash2 } from 'lucide-react';
+import { X, Send, RefreshCw, Loader2, Trash2 } from 'lucide-react';
 import client from '@/api/client';
 import useAuthStore from '@/store/authStore';
 import ProductCard from '../ProductCard';
@@ -14,9 +14,9 @@ export default function ChatbotWidget() {
     const currentUser = useAuthStore.getState().user;
     const initialKey = `chat_history_${currentUser?.id || 'guest'}`;
     const saved = localStorage.getItem(initialKey);
-    return saved ? JSON.parse(saved) : [
-      { role: 'model', content: 'Xin chào! Tôi có thể giúp bạn tìm sản phẩm hoặc trả lời câu hỏi về NMSuperMarket.', products: [] }
-    ];
+    return saved
+      ? JSON.parse(saved)
+      : [{ role: 'model', content: 'Xin chào, tôi có thể giúp bạn chọn nguyên liệu hoặc tìm sản phẩm tươi ngon hôm nay.', products: [] }];
   });
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -24,64 +24,39 @@ export default function ChatbotWidget() {
   const [lastUserMessage, setLastUserMessage] = useState('');
   const messagesEndRef = useRef(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  // 1. Nạp lại lịch sử chat khi thay đổi tài khoản đăng nhập (user thay đổi)
   useEffect(() => {
     const saved = localStorage.getItem(storageKey);
     if (saved) {
       setMessages(JSON.parse(saved));
     } else {
-      setMessages([
-        { role: 'model', content: 'Xin chào! Tôi có thể giúp bạn tìm sản phẩm hoặc trả lời câu hỏi về NMSuperMarket.', products: [] }
-      ]);
+      setMessages([{ role: 'model', content: 'Xin chào, tôi có thể giúp bạn chọn nguyên liệu hoặc tìm sản phẩm tươi ngon hôm nay.', products: [] }]);
     }
-    // Cập nhật lại ref để đồng bộ khóa lưu lịch sử đang hoạt động
     prevStorageKeyRef.current = storageKey;
   }, [user, storageKey]);
 
-  // 2. Lưu lịch sử chat khi danh sách tin nhắn thay đổi
   useEffect(() => {
-    scrollToBottom();
-    // Tránh lưu đè lịch sử của tài khoản này sang tài khoản khác khi vừa chuyển đổi
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     if (prevStorageKeyRef.current === storageKey) {
       localStorage.setItem(storageKey, JSON.stringify(messages));
     }
   }, [messages, storageKey, isOpen]);
 
   const handleClearHistory = () => {
-    const defaultMessages = [
-      { role: 'model', content: 'Xin chào! Tôi có thể giúp bạn tìm sản phẩm hoặc trả lời câu hỏi về NMSuperMarket.', products: [] }
-    ];
+    const defaultMessages = [{ role: 'model', content: 'Xin chào, tôi có thể giúp bạn chọn nguyên liệu hoặc tìm sản phẩm tươi ngon hôm nay.', products: [] }];
     setMessages(defaultMessages);
     localStorage.setItem(storageKey, JSON.stringify(defaultMessages));
   };
 
   const callApi = async (userMessage, history) => {
     try {
-      // Bỏ tin nhắn chào mừng (đầu tiên) và tin nhắn mới đang gửi (cuối cùng) để tránh trùng lặp
-      const chatHistory = history.slice(1, -1);
-      // Giới hạn chỉ lấy tối đa 14 tin nhắn gần nhất để không vượt quá giới hạn hệ thống
-      const recentHistory = chatHistory.slice(-14);
-      // Gửi tin nhắn đến API chatbot
+      const recentHistory = history.slice(1, -1).slice(-14);
       const response = await client.post('/chatbot', {
         message: userMessage,
-        history: recentHistory.map(m => ({ role: m.role, content: m.content }))
+        history: recentHistory.map((m) => ({ role: m.role, content: m.content })),
       });
-      // Lấy câu trả lời và các sản phẩm được gợi ý
       const { reply, suggested_products } = response.data.data;
-      // Kiểm tra xem có sản phẩm nào được gợi ý không
-      if (suggested_products && suggested_products.length > 0) {
-        // Gợi ý sản phẩm có thể chứa nhiều hơn 5 sản phẩm, giới hạn chỉ lấy 5 sản phẩm
-        const limitedProducts = suggested_products.slice(0, 5);
-        return { success: true, reply, products: limitedProducts };
-      } else {
-        return { success: true, reply, products: [] };
-      }
-    } catch (error) {
-      console.error('Chatbot error:', error);
+      return { success: true, reply, products: (suggested_products || []).slice(0, 5) };
+    } catch {
       return { success: false };
     }
   };
@@ -89,158 +64,140 @@ export default function ChatbotWidget() {
   const handleSend = async (e) => {
     e?.preventDefault();
     if (!input.trim() && !isRetrying) return;
-// Xử lý tin nhắn
     const userMessage = isRetrying ? lastUserMessage : input.trim();
     if (!isRetrying) {
       setInput('');
       setLastUserMessage(userMessage);
-      setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+      setMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
     }
-    
+
     setIsLoading(true);
     setIsRetrying(false);
 
-    // Xóa tin nhắn lỗi cũ nếu đang retry
-    const currentHistory = isRetrying ? messages.filter(m => !m.isError) : [...messages, { role: 'user', content: userMessage }];
-    if (isRetrying) {
-      setMessages(currentHistory);
-    }
+    const currentHistory = isRetrying ? messages.filter((m) => !m.isError) : [...messages, { role: 'user', content: userMessage }];
+    if (isRetrying) setMessages(currentHistory);
 
     const result = await callApi(userMessage, currentHistory);
-
     if (result.success) {
-      setMessages(prev => [...prev, { role: 'model', content: result.reply, products: result.products }]);
+      setMessages((prev) => [...prev, { role: 'model', content: result.reply, products: result.products }]);
     } else {
-      setMessages(prev => [...prev, { role: 'model', content: 'Mất kết nối với máy chủ. Vui lòng thử lại.', isError: true }]);
+      setMessages((prev) => [...prev, { role: 'model', content: 'Không thể kết nối máy chủ trợ lý lúc này. Vui lòng thử lại.', isError: true }]);
     }
-    
     setIsLoading(false);
   };
 
   return (
     <div className="fixed bottom-6 right-6 z-50">
+      {/* Living Plasma Orb Trigger (#458 style - clean, no generic bot icon) */}
       {!isOpen && (
-        <button 
+        <button
+          type="button"
           onClick={() => setIsOpen(true)}
-          className="bg-green-600 hover:bg-green-700 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-2xl hover:shadow-green-500/50 transition-all hover:scale-110 group"
+          aria-label="Mở trợ lý mua sắm NMS"
+          className="ux-press relative w-14 h-14 rounded-full group"
         >
-          <MessageSquare size={24} className="group-hover:animate-pulse" />
+          <span className="ux-orb-ring absolute inset-0 rounded-full border border-[#119c72]/50" />
+          <span
+            className="relative block w-full h-full rounded-full overflow-hidden shadow-[0_14px_28px_-8px_rgba(17,156,114,0.65)]"
+            style={{ background: 'radial-gradient(circle at 45% 35%, #34d399, #0f766e 58%, #064e3b)' }}
+          >
+            <i className="ux-orb-blob absolute -left-2 top-2 w-8 h-8 rounded-full bg-cyan-300/70 blur-md" />
+            <i className="ux-orb-blob absolute right-0 bottom-0 w-7 h-7 rounded-full bg-emerald-200/70 blur-md" style={{ animationDelay: '-1.8s' }} />
+            <span className="absolute inset-0 grid place-items-center text-[11px] font-extrabold tracking-tight text-white">
+              AI
+            </span>
+          </span>
         </button>
       )}
 
       {isOpen && (
-        <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 w-[380px] max-w-[calc(100vw-2rem)] h-[600px] max-h-[calc(100vh-4rem)] flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-300">
-          {/* Header */}
-          <div className="bg-green-600 text-white px-5 py-4 flex items-center justify-between shadow-sm z-10">
+        <div className="ux-in bg-white rounded-3xl shadow-2xl border border-black/[0.08] w-[370px] max-w-[calc(100vw-2rem)] h-[540px] max-h-[calc(100vh-4rem)] flex flex-col overflow-hidden">
+          <div className="bg-[#16151b] text-white px-5 py-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="bg-white/20 p-2 rounded-full">
-                <Bot size={20} className="text-white" />
-              </div>
+              <span
+                className="w-8 h-8 rounded-full grid place-items-center text-[11px] font-extrabold"
+                style={{ background: 'radial-gradient(circle at 40% 35%, #34d399, #0f766e)' }}
+              >
+                AI
+              </span>
               <div>
-                <h3 className="font-bold text-base leading-tight">NMS Assistant</h3>
-                <span className="text-xs text-green-100 flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-green-300 animate-pulse"></span>
-                  Luôn sẵn sàng
-                </span>
+                <h3 className="font-bold text-sm leading-tight">Trợ lý NMSuperMarket</h3>
+                <span className="text-[11px] text-emerald-300">Tư vấn thực đơn & sản phẩm</span>
               </div>
             </div>
             <div className="flex items-center gap-1">
-              <button 
-                onClick={handleClearHistory} 
-                title="Xóa lịch sử trò chuyện" 
-                className="hover:bg-white/20 p-2 rounded-full transition-colors"
-              >
-                <Trash2 size={18} />
+              <button onClick={handleClearHistory} title="Xóa lịch sử" className="hover:bg-white/10 p-2 rounded-full transition-colors">
+                <Trash2 size={15} />
               </button>
-              <button onClick={() => setIsOpen(false)} className="hover:bg-white/20 p-2 rounded-full transition-colors">
-                <X size={20} />
+              <button onClick={() => setIsOpen(false)} className="hover:bg-white/10 p-2 rounded-full transition-colors">
+                <X size={17} />
               </button>
             </div>
           </div>
 
-          {/* Chat Area */}
-          <div className="flex-1 p-5 overflow-y-auto bg-gray-50 flex flex-col gap-5 scroll-smooth">
+          <div className="flex-1 p-4 overflow-y-auto bg-[#f4f2ee] flex flex-col gap-3.5">
             {messages.map((msg, index) => (
-              <div key={index} className={`flex max-w-[85%] gap-2 ${msg.role === 'user' ? 'self-end flex-row-reverse' : 'self-start'}`}>
-                {msg.role === 'model' && (
-                  <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0 mt-1">
-                    <Bot size={16} className="text-green-600" />
+              <div key={index} className={`flex max-w-[88%] flex-col gap-2 ${msg.role === 'user' ? 'self-end' : 'self-start'}`}>
+                <div
+                  className={`px-3.5 py-2.5 rounded-2xl text-[13.5px] leading-relaxed ${
+                    msg.role === 'user'
+                      ? 'bg-[#16151b] text-white rounded-tr-sm'
+                      : msg.isError
+                        ? 'bg-red-50 border border-red-200 text-red-600 rounded-tl-sm'
+                        : 'bg-white border border-black/[0.07] text-[#16151b] rounded-tl-sm shadow-xs'
+                  }`}
+                >
+                  {msg.content}
+                </div>
+                {msg.isError && (
+                  <button
+                    onClick={() => {
+                      setIsRetrying(true);
+                      handleSend();
+                    }}
+                    className="flex items-center gap-1 text-xs text-red-600 font-semibold self-start bg-white px-2.5 py-1 rounded-full border border-red-200"
+                  >
+                    <RefreshCw size={12} /> Thử lại
+                  </button>
+                )}
+                {msg.products && msg.products.length > 0 && (
+                  <div className="flex gap-2.5 overflow-x-auto pb-1 max-w-[290px]">
+                    {msg.products.slice(0, 5).map((p) => (
+                      <div key={p.id} className="w-[190px] shrink-0">
+                        <ProductCard product={p} />
+                      </div>
+                    ))}
                   </div>
                 )}
-                
-                <div className="flex flex-col gap-2">
-                  <div className={`p-3.5 rounded-2xl text-[15px] leading-relaxed ${
-                    msg.role === 'user' 
-                      ? 'bg-green-600 text-white rounded-tr-sm shadow-md' 
-                      : msg.isError
-                        ? 'bg-red-50 border border-red-100 text-red-600 rounded-tl-sm'
-                        : 'bg-white border border-gray-100 text-gray-800 rounded-tl-sm shadow-sm'
-                  }`}>
-                    {msg.content}
-                  </div>
-                  
-                  {msg.isError && (
-                    <button 
-                      onClick={() => {
-                        setIsRetrying(true);
-                        handleSend();
-                      }}
-                      className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-medium self-start bg-white px-2 py-1 rounded shadow-sm border border-red-100 transition-colors"
-                    >
-                      <RefreshCw size={12} /> Thử lại
-                    </button>
-                  )}
-
-                   {msg.products && msg.products.length > 0 && (
-                    <div className="mt-1 flex gap-3 overflow-x-auto pb-2 max-w-[280px] scrollbar-thin">
-                      {msg.products.slice(0, 5).map(p => (
-                        <div key={p.id} className="w-[200px] flex-shrink-0 bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100">
-                          <ProductCard product={p} />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </div>
             ))}
-            
-            {/* Loading / Typing indicator */}
             {isLoading && (
-              <div className="flex max-w-[85%] gap-2 self-start animate-in fade-in duration-300">
-                <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0 mt-1">
-                  <Bot size={16} className="text-green-600" />
-                </div>
-                <div className="bg-white border border-gray-100 p-4 rounded-2xl rounded-tl-sm shadow-sm flex items-center gap-1.5 h-[48px]">
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.4s'}}></div>
-                </div>
+              <div className="self-start bg-white border border-black/[0.07] px-4 py-3 rounded-2xl rounded-tl-sm flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 bg-[#8e8a97] rounded-full animate-bounce" />
+                <span className="w-1.5 h-1.5 bg-[#8e8a97] rounded-full animate-bounce" style={{ animationDelay: '0.15s' }} />
+                <span className="w-1.5 h-1.5 bg-[#8e8a97] rounded-full animate-bounce" style={{ animationDelay: '0.3s' }} />
               </div>
             )}
-            <div ref={messagesEndRef} className="h-1" />
+            <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Area */}
-          <form onSubmit={handleSend} className="p-4 bg-white border-t border-gray-100">
-            <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full pr-1.5 pl-4 focus-within:ring-2 focus-within:ring-green-500 focus-within:border-transparent transition-all">
-              <input 
-                type="text" 
+          <form onSubmit={handleSend} className="p-3 bg-white border-t border-black/[0.07]">
+            <div className="flex items-center gap-2 bg-[#f5f3ef] rounded-full pl-4 pr-1.5 py-1">
+              <input
+                type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Hỏi trợ lý AI..." 
-                className="flex-1 py-3 bg-transparent focus:outline-none text-[15px] text-gray-800 placeholder:text-gray-400"
+                placeholder="Hỏi món ăn, nguyên liệu..."
+                className="flex-1 py-2 bg-transparent focus:outline-none text-sm text-[#16151b]"
                 disabled={isLoading}
               />
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 disabled={isLoading || !input.trim()}
-                className="bg-green-600 hover:bg-green-700 text-white w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-50 disabled:hover:bg-green-600 transition-colors"
+                className="ux-press bg-[#119c72] text-white w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-40"
               >
-                {isLoading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} className="ml-0.5" />}
+                {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
               </button>
-            </div>
-            <div className="text-center mt-2">
-              <span className="text-[10px] text-gray-400">Được hỗ trợ bởi AI - Có thể mắc sai lầm</span>
             </div>
           </form>
         </div>

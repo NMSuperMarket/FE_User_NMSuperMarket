@@ -5,6 +5,7 @@ import Footer from '../components/layout/Footer';
 import CategoryNav from '../components/layout/CategoryNav';
 import ProductCard from '../components/customer/ProductCard';
 import { useProductStore } from '../store/productStore';
+import { FALLBACK_PRODUCTS } from '../data/catalogFallback';
 import client from '../api/client';
 import {
   Search, SlidersHorizontal, ChevronLeft, ChevronRight,
@@ -88,13 +89,42 @@ export default function ProductsPage() {
 
       setProducts(data);
       setTotal(totalCount);
-    } catch (err) {
-      console.error(err);
-      setProducts([]);
+    } catch {
+      let data = [...FALLBACK_PRODUCTS];
+      if (selectedCategory) {
+        const cat = categories.find(c => String(c.id) === String(selectedCategory));
+        if (cat) data = data.filter(p => p.category_slug === cat.slug);
+      }
+      if (search) {
+        const q = search.toLowerCase();
+        data = data.filter(p => p.name.toLowerCase().includes(q));
+      }
+      if (showSale) {
+        data = data.filter(p => p.sale_price && p.sale_price < p.price);
+      }
+      const range = PRICE_RANGES[priceRange];
+      if (range.min !== null || range.max !== null) {
+        data = data.filter(p => {
+          const effectivePrice = p.sale_price || p.price;
+          if (range.min !== null && effectivePrice < range.min) return false;
+          if (range.max !== null && effectivePrice > range.max) return false;
+          return true;
+        });
+      }
+      data.sort((a, b) => {
+        const priceA = a.sale_price || a.price;
+        const priceB = b.sale_price || b.price;
+        if (sortBy === 'price_asc') return priceA - priceB;
+        if (sortBy === 'price_desc') return priceB - priceA;
+        if (sortBy === 'name_asc') return a.name.localeCompare(b.name, 'vi');
+        return b.id - a.id;
+      });
+      setProducts(data);
+      setTotal(data.length);
     } finally {
       setIsLoading(false);
     }
-  }, [selectedCategory, search, sortBy, priceRange, showSale, page]);
+  }, [selectedCategory, search, sortBy, priceRange, showSale, page, categories]);
 
   useEffect(() => {
     fetchProducts();
@@ -134,7 +164,7 @@ export default function ProductsPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-extrabold tracking-tight">
-                {selectedCategoryName ? `📦 ${selectedCategoryName}` : '🛒 Tất cả sản phẩm'}
+                {selectedCategoryName ? selectedCategoryName : 'Tất cả sản phẩm'}
               </h1>
               <p className="text-green-100 mt-1 text-sm">
                 {isLoading ? 'Đang tải...' : `Tìm thấy ${products.length} sản phẩm`}

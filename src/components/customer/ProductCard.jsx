@@ -1,82 +1,132 @@
 import React, { useState } from 'react';
-import { ShoppingCart } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
-import Button from '../ui/Button';
+import { Plus, Minus } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useCartStore } from '../../store/cartStore';
-import useAuthStore from '../../store/authStore';
+
 const PRODUCT_PLACEHOLDER = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=400&q=80&fit=crop';
 
 export default function ProductCard({ product }) {
   const hasSale = product.sale_price && product.sale_price < product.price;
-  const navigate = useNavigate();
-  const { addToCart } = useCartStore();
-  const { token } = useAuthStore();
-  const [adding, setAdding] = useState(false);
+  const { cartItems, addToCart, updateQuantity, removeFromCart } = useCartStore();
+  const [pop, setPop] = useState(false);
 
-  const handleAddToCart = async (e) => {
+  const existing = cartItems.find((i) => (i.product_id || i.product?.id) === product.id);
+  const qty = existing ? existing.quantity : 0;
+
+  const triggerPop = () => {
+    setPop(true);
+    setTimeout(() => setPop(false), 260);
+  };
+
+  const handleAdd = async (e) => {
     e.preventDefault();
     e.stopPropagation();
+    await addToCart(product.id, 1, product);
+    triggerPop();
+  };
 
-    if (!token) {
-      alert('Vui lòng đăng nhập để thêm vào giỏ hàng');
-      navigate('/login');
-      return;
-    }
-
-    try {
-      setAdding(true);
-      await addToCart(product.id, 1);
-      alert('Đã thêm vào giỏ hàng');
-    } catch (error) {
-      alert(error.response?.data?.message || 'Có lỗi xảy ra');
-    } finally {
-      setAdding(false);
+  const handleDelta = async (e, delta) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!existing) return;
+    const next = qty + delta;
+    if (next <= 0) {
+      await removeFromCart(existing.id);
+    } else {
+      await updateQuantity(existing.id, next);
+      triggerPop();
     }
   };
 
+  const discountPct = hasSale ? Math.round((1 - product.sale_price / product.price) * 100) : 0;
+
   return (
-    <div className="bg-surface rounded-lg shadow-sm border border-border overflow-hidden hover:shadow-md transition-shadow group flex flex-col h-full">
-      <Link to={`/products/${product.id}`} className="block relative aspect-square overflow-hidden bg-gray-100">
+    <article className="ux-card rounded-2xl overflow-hidden flex flex-col h-full group">
+      <Link to={`/products/${product.id}`} className="block relative aspect-[4/3] overflow-hidden bg-[#f5f3ef]">
         {hasSale && (
-          <div className="absolute top-2 left-2 bg-secondary text-white text-xs font-bold px-2 py-1 rounded z-10 shadow-sm">
-            Giảm {Math.round((1 - product.sale_price / product.price) * 100)}%
-          </div>
+          <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-[#16151b]/85 backdrop-blur-sm text-white text-[11px] font-bold tracking-tight">
+            -{discountPct}%
+          </span>
         )}
-        <img 
-          src={product.thumbnail || PRODUCT_PLACEHOLDER} 
+        <img
+          src={product.thumbnail || PRODUCT_PLACEHOLDER}
           alt={product.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          loading="lazy"
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         />
       </Link>
-      
-      <div className="p-3 flex flex-col flex-grow">
+
+      <div className="p-3.5 flex flex-col flex-1">
+        {product.origin && (
+          <span className="text-[11px] font-semibold text-[#119c72] tracking-tight mb-0.5">
+            {product.origin}
+          </span>
+        )}
+
         <Link to={`/products/${product.id}`}>
-          <h3 className="text-text font-medium text-sm line-clamp-2 hover:text-primary min-h-[40px]">
+          <h3 className="text-[#16151b] font-semibold text-[14px] leading-snug line-clamp-2 group-hover:text-[#119c72] transition-colors min-h-[38px]">
             {product.name}
           </h3>
         </Link>
-        
-        <div className="mt-auto pt-2 flex flex-col min-h-[48px] justify-end">
-          {hasSale ? (
-            <>
-              <div className="text-primary font-bold text-lg">{product.sale_price.toLocaleString('vi-VN')}đ<span className="text-sm font-normal text-text-muted">/{product.unit}</span></div>
-              <div className="text-text-muted text-xs line-through">{product.price.toLocaleString('vi-VN')}đ</div>
-            </>
-          ) : (
-            <div className="text-primary font-bold text-lg">{product.price.toLocaleString('vi-VN')}đ<span className="text-sm font-normal text-text-muted">/{product.unit}</span></div>
-          )}
+
+        <div className="text-xs text-[#8e8a97] mt-0.5 mb-3">{product.unit || 'Gói'}</div>
+
+        <div className="mt-auto flex items-end justify-between gap-2">
+          <div className="leading-tight">
+            {hasSale && (
+              <div className="text-[11px] text-[#8e8a97] line-through tabular-nums">
+                {product.price.toLocaleString('vi-VN')}đ
+              </div>
+            )}
+            <div className="text-[16px] font-extrabold text-[#16151b] tabular-nums">
+              {(hasSale ? product.sale_price : product.price).toLocaleString('vi-VN')}đ
+            </div>
+          </div>
+
+          {/* Morphing Add-to-Cart -> Spring Stepper Pill */}
+          <div
+            className={`relative h-9 rounded-full overflow-hidden flex items-center justify-center transition-all duration-400 ${
+              qty > 0
+                ? 'w-[96px] bg-[#119c72] text-white'
+                : 'w-[80px] bg-[#16151b] text-white hover:bg-[#119c72]'
+            }`}
+            style={{ transitionTimingFunction: 'cubic-bezier(0.34, 1.45, 0.64, 1)' }}
+          >
+            {qty === 0 ? (
+              <button
+                type="button"
+                onClick={handleAdd}
+                className="ux-press w-full h-full text-xs font-bold flex items-center justify-center gap-1"
+              >
+                <Plus size={14} strokeWidth={2.5} />
+                Thêm
+              </button>
+            ) : (
+              <div className="w-full h-full flex items-center justify-between px-1">
+                <button
+                  type="button"
+                  onClick={(e) => handleDelta(e, -1)}
+                  className="ux-press w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 grid place-items-center"
+                  aria-label="Giảm số lượng"
+                >
+                  <Minus size={13} strokeWidth={2.5} />
+                </button>
+                <span className={`text-xs font-extrabold tabular-nums transition-transform duration-200 ${pop ? 'scale-125' : ''}`}>
+                  {qty}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => handleDelta(e, 1)}
+                  className="ux-press w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 grid place-items-center"
+                  aria-label="Tăng số lượng"
+                >
+                  <Plus size={13} strokeWidth={2.5} />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-        
-        <Button 
-          className="w-full mt-3 gap-2 py-2" 
-          variant="primary"
-          onClick={handleAddToCart}
-          disabled={adding}
-        >
-          <ShoppingCart size={18} />
-          {adding ? 'Đang thêm...' : 'Thêm'}
-        </Button>
       </div>
-    </div>
+    </article>
   );
 }
